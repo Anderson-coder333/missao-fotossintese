@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Missão Fotossíntese</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to bottom, #d0f4de, #a9def9);
+      margin: 0;
+      padding: 0;
+      text-align: center;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    h1 {
+      margin: 20px;
+      color: #22577a;
+      font-size: 36px;
+    }
+
+    #play-button {
+      background: #57cc99;
+      border: none;
+      border-radius: 12px;
+      padding: 20px 60px;
+      font-size: 28px;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 5px 15px rgba(87, 204, 153, 0.6);
+      transition: background 0.3s ease, transform 0.2s ease;
+      user-select: none;
+      margin-top: 40px;
+    }
+    #play-button:hover {
+      background: #45b27f;
+      transform: scale(1.05);
+    }
+    #play-button:active {
+      transform: scale(0.95);
+    }
+
+    #game-area {
+      width: 100%;
+      max-width: 600px;
+      height: 450px;
+      background: url('ta.png'); /* fundo do jogo */
+      background-size: cover;
+      border-top: 5px solid #57cc99;
+      border-bottom: 5px solid #57cc99;
+      position: relative;
+      overflow: hidden;
+      margin-top: 30px;
+      display: none; /* inicia oculto */
+    }
+
+    #leaf {
+      width: 60px;
+      height: 60px;
+      background: url('f.png') no-repeat center/contain; /* imagem da folha */
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .item {
+      width: 40px;
+      height: 40px;
+      position: absolute;
+      top: 0;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+    }
+
+    .sun {
+      background-image: url('s.png');
+    }
+
+    .water {
+      background-image: url('a.png');
+    }
+
+    .co2 {
+      background-image: url('c.png');
+    }
+
+    .obstacle {
+      background-image: url('pului.png');
+    }
+
+    #scoreboard {
+      margin-top: 10px;
+      font-size: 22px;
+      font-weight: bold;
+      color: #1b4332;
+      display: none; /* inicia oculto */
+    }
+
+    /* Tela de fim de jogo */
+    #game-over-screen {
+      display: none; /* inicia escondido */
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 48px;
+      font-weight: 700;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      user-select: none;
+    }
+
+    #game-over-screen button {
+      margin-top: 30px;
+      padding: 15px 50px;
+      font-size: 24px;
+      border: none;
+      border-radius: 12px;
+      background: #57cc99;
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 5px 15px rgba(87, 204, 153, 0.6);
+      transition: background 0.3s ease, transform 0.2s ease;
+    }
+    #game-over-screen button:hover {
+      background: #45b27f;
+      transform: scale(1.05);
+    }
+    #game-over-screen button:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <h1>Missão Fotossíntese</h1>
+
+  <button id="play-button">▶ Jogar</button>
+
+  <div id="game-area">
+    <div id="leaf"></div>
+  </div>
+
+  <div id="scoreboard">
+    Pontos de Glicose: <span id="score">0</span>
+  </div>
+
+  <div id="game-over-screen">
+    Fim de jogo
+    <button id="restart-button">Reiniciar</button>
+  </div>
+  <audio id="bg-music" src="spaceharrier.mp3" loop></audio>
+
+  <script>
+    const bgMusic = document.getElementById("bg-music");
+    const leaf = document.getElementById("leaf");
+    const gameArea = document.getElementById("game-area");
+    const scoreDisplay = document.getElementById("score");
+    const scoreboard = document.getElementById("scoreboard");
+    const playButton = document.getElementById("play-button");
+    const gameOverScreen = document.getElementById("game-over-screen");
+    const restartButton = document.getElementById("restart-button");
+
+    let score = 0;
+    let gameStarted = false;
+
+    const maxScore = 50; // pontos para terminar o jogo
+
+    // Timers para controle da criação dos itens e dificuldade
+    let spawnInterval = 1000; // intervalo inicial 1 segundo
+    let spawnTimer = null;
+    let difficultyTimer = null;
+
+    // Esconde a tela de fim de jogo no carregamento
+    gameOverScreen.style.display = "none";
+
+    // Controle de teclas pressionadas
+    const keys = {
+      left: false,
+      right: false
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (!gameStarted) return;
+      if (e.key === "ArrowLeft") keys.left = true;
+      if (e.key === "ArrowRight") keys.right = true;
+    });
+
+    document.addEventListener("keyup", (e) => {
+      if (!gameStarted) return;
+      if (e.key === "ArrowLeft") keys.left = false;
+      if (e.key === "ArrowRight") keys.right = false;
+    });
+
+    function moveLeaf() {
+      if (!gameStarted) return;
+      const step = 5;
+      const maxLeft = gameArea.offsetWidth - leaf.offsetWidth;
+      if (keys.left) {
+        leaf.style.left = Math.max(0, leaf.offsetLeft - step) + "px";
+      }
+      if (keys.right) {
+        leaf.style.left = Math.min(maxLeft, leaf.offsetLeft + step) + "px";
+      }
+      requestAnimationFrame(moveLeaf);
+    }
+
+    function createItem(type) {
+      const item = document.createElement("div");
+      item.classList.add("item", type);
+      item.style.left = Math.random() * (gameArea.offsetWidth - 40) + "px";
+      gameArea.appendChild(item);
+
+      let fall = setInterval(() => {
+        if (!gameStarted) {
+          clearInterval(fall);
+          if (item.parentNode) item.remove();
+          return;
+        }
+
+        item.style.top = item.offsetTop + 4 + "px";
+
+        if (item.offsetTop > gameArea.offsetHeight) {
+          clearInterval(fall);
+          item.remove();
+        }
+
+        if (isColliding(item, leaf)) {
+          clearInterval(fall);
+          item.remove();
+          if (type === "sun" || type === "water" || type === "co2") {
+            score++;
+          } else if (type === "obstacle") {
+            score = Math.max(0, score - 1);
+          }
+          scoreDisplay.textContent = score;
+          if (score >= maxScore) {
+            endGame();
+          }
+        }
+      }, 30);
+    }
+
+    function isColliding(a, b) {
+      const aRect = a.getBoundingClientRect();
+      const bRect = b.getBoundingClientRect();
+      return !(
+        aRect.top > bRect.bottom ||
+        aRect.bottom < bRect.top ||
+        aRect.left > bRect.right ||
+        aRect.right < bRect.left
+      );
+    }
+
+    function spawnItem() {
+      if (!gameStarted) return;
+
+      // Aumenta a chance de obstáculo
+      const types = ["sun", "water", "co2", "obstacle", "obstacle", "obstacle", "obstacle"];
+      const type = types[Math.floor(Math.random() * types.length)];
+      createItem(type);
+
+      spawnTimer = setTimeout(spawnItem, spawnInterval);
+    }
+
+    function increaseDifficulty() {
+      if (!gameStarted) return;
+
+      spawnInterval = Math.max(250, spawnInterval - 150);
+      // console.log("Intervalo spawn atual:", spawnInterval);
+    }
+
+    function startGame() {
+      if (gameStarted) return;
+      gameStarted = true;
+      playButton.style.display = "none";
+      gameOverScreen.style.display = "none";
+      gameArea.style.display = "block";
+      scoreboard.style.display = "block";
+      score = 0;
+      scoreDisplay.textContent = score;
+      leaf.style.left = "50%"; // Centralizar folha no começo
+      leaf.style.bottom = "10px";
+
+      // 🔊 Inicia música
+  bgMusic.currentTime = 0;
+  bgMusic.play();
+
+      moveLeaf();
+
+      spawnInterval = 1000;
+      spawnItem();
+
+      difficultyTimer = setInterval(increaseDifficulty, 10000); // a cada 10s aumenta dificuldade
+    }
+
+    function endGame() {
+      gameStarted = false;
+      clearTimeout(spawnTimer);
+      clearInterval(difficultyTimer);
+
+       // 🔇 Pausa música
+  bgMusic.pause();
+
+      // Remove todos os itens da tela
+      document.querySelectorAll(".item").forEach(item => item.remove());
+
+      gameArea.style.display = "none";
+      scoreboard.style.display = "none";
+      gameOverScreen.style.display = "flex";
+    }
+
+    restartButton.addEventListener("click", () => {
+      gameOverScreen.style.display = "none";
+      startGame();
+    });
+
+    playButton.addEventListener("click", startGame);
+  </script>
+</body>
+</html>
